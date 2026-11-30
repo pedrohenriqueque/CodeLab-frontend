@@ -20,6 +20,7 @@ import { getSubmissao } from '../api';
 import ReadOnlyCodeViewer from '../components/ReadOnlyCodeViewer';
 import { formatScore, formatSubmissionDate, statusInfo } from '../components/submissionDisplay';
 import TestCaseInputs from '../../../shared/components/TestCaseInputs';
+import ResourceAccessError from '../../../shared/components/ResourceAccessError';
 import { formatCapturedReturn, formatTestCaseValue } from '../../../shared/components/testCaseValues';
 
 const initials = (name) => name?.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
@@ -72,14 +73,15 @@ export default function ProfessorSubmissionDetailPage() {
   const [submission, setSubmission] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [errorStatus, setErrorStatus] = useState(null);
   const [copied, setCopied] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
-    getSubmissao(uuid, { includeParameters: true }).then((item) => { if (active) { setSubmission(item); setLoading(false); setError(''); } })
-      .catch((err) => { if (active) { setError(err.response?.data?.erro || 'Não foi possível carregar a submissão.'); setLoading(false); } });
+    getSubmissao(uuid, { includeParameters: true }).then((item) => { if (active) { setSubmission(item); setLoading(false); setError(''); setErrorStatus(null); } })
+      .catch((err) => { if (active) { setErrorStatus(err.response?.status ?? null); setError(err.response?.data?.detail || err.response?.data?.erro || 'Não foi possível carregar a submissão.'); setLoading(false); } });
     return () => { active = false; };
   }, [uuid, reload]);
 
@@ -95,6 +97,19 @@ export default function ProfessorSubmissionDetailPage() {
   const evaluated = submission?.status === 'AVALIADA';
   const compilationError = submission?.status === 'ERRO_COMPILACAO';
 
+  if (!loading && (error || !submission)) {
+    return (
+      <ResourceAccessError
+        status={errorStatus || (!submission ? 404 : null)}
+        message={error || 'Submissão não encontrada ou indisponível.'}
+        primaryLabel="Voltar às submissões"
+        onPrimaryClick={() => navigate('/submissoes')}
+        secondaryLabel="Minhas turmas"
+        onSecondaryClick={() => navigate('/turmas')}
+      />
+    );
+  }
+
   return <Box sx={{ maxWidth: 1320, mx: 'auto', pb: 2 }}>
     <Button size="small" startIcon={<ArrowBackRoundedIcon />} onClick={() => navigate('/submissoes')} sx={{ mb: 1.5, px: 0.5, textTransform: 'none', fontWeight: 700 }}>Voltar às submissões</Button>
 
@@ -106,7 +121,6 @@ export default function ProfessorSubmissionDetailPage() {
       {submission && <Chip icon={submission.status === 'AVALIADA' ? <CheckCircleRoundedIcon /> : undefined} label={status.label} color={status.color} sx={{ height: 32, fontWeight: 750, flexShrink: 0 }} />}
     </Stack>
 
-    {error && <Alert severity="error" sx={{ mb: 2 }} action={<Button onClick={() => { setLoading(true); setReload((n) => n + 1); }}>Tentar novamente</Button>}>{error}</Alert>}
     {loading ? <Stack spacing={1.5}><Skeleton variant="rounded" height={62} /><Skeleton variant="rounded" height={430} /></Stack> : submission && <>
       <Card variant="outlined" sx={{ ...cardStyle, mb: 1.5, py: 1.15, px: { xs: 2, sm: 0.5 } }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1.5, sm: 0 }} divider={<Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />}>

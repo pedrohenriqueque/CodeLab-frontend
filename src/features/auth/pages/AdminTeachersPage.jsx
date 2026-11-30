@@ -57,7 +57,7 @@ export default function AdminTeachersPage() {
   const exit = () => { setShowLogoutConfirm(false); logout(); navigate('/login', { replace: true }); };
   const isNew = editingTeacher?.isNew;
   return <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-    <AppBar position="static" color="transparent" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}><Toolbar sx={{ maxWidth: 1200, width: '100%', mx: 'auto', px: { xs: 2, sm: 3 } }}><Typography variant="h6" sx={{ fontWeight: 800, flexGrow: 1 }}>CodeGrade · Administração</Typography><Button color="inherit" startIcon={<LogoutIcon />} onClick={() => setShowLogoutConfirm(true)}>Sair</Button></Toolbar></AppBar>
+    <AppBar position="static" color="transparent" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}><Toolbar sx={{ maxWidth: 1200, width: '100%', mx: 'auto', px: { xs: 2, sm: 3 } }}><Typography variant="h6" sx={{ fontWeight: 800, flexGrow: 1 }}>CodeLab · Administração</Typography><Button color="inherit" startIcon={<LogoutIcon />} onClick={() => setShowLogoutConfirm(true)}>Sair</Button></Toolbar></AppBar>
     <Box sx={{ maxWidth: 1100, mx: 'auto', p: { xs: 2, sm: 4 } }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 2, mb: 3 }}><Box><Typography variant="h4">Professores</Typography><Typography color="text.secondary">{teachers.length} cadastrado(s)</Typography></Box><Button variant="contained" onClick={openCreate}>Novo professor</Button></Box>
       {generatedPassword && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setGeneratedPassword('')}>Professor cadastrado. Senha temporária: <strong>{generatedPassword}</strong>. Anote-a antes de fechar este aviso.</Alert>}

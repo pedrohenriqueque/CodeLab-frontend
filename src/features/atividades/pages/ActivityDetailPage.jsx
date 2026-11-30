@@ -50,6 +50,7 @@ import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 
 import useAtividadeDetail from '../hooks/useAtividadeDetail';
 import TestCaseInputs from '../../../shared/components/TestCaseInputs';
+import ResourceAccessError from '../../../shared/components/ResourceAccessError';
 import { formatTestCaseValue } from '../../../shared/components/testCaseValues';
 import { encerrarAtividade, deleteAtividade, updateAtividade } from '../api';
 import { getSubmissoes } from '../../submissoes/api';
@@ -79,7 +80,7 @@ export default function ActivityDetailPage() {
   const { showSuccess, showError } = useSnackbar();
 
   const { turmaAtiva, turmas, setTurmaAtiva } = useTurmaContext();
-  const { atividade, loading, error, refetch } = useAtividadeDetail(uuid);
+  const { atividade, loading, error, errorStatus, refetch } = useAtividadeDetail(uuid);
 
   // Submissões
   const [totalSubmissoes, setTotalSubmissoes] = useState(0);
@@ -257,23 +258,16 @@ export default function ActivityDetailPage() {
     );
   }
 
-  if (error) {
+  if (error || !atividade) {
     return (
-      <Box sx={{ maxWidth: 1280, mx: 'auto', p: 3 }}>
-        <Alert severity="error" sx={{ borderRadius: 3 }}>
-          {error}
-        </Alert>
-      </Box>
-    );
-  }
-
-  if (!atividade) {
-    return (
-      <Box sx={{ maxWidth: 1280, mx: 'auto', p: 3 }}>
-        <Alert severity="warning" sx={{ borderRadius: 3 }}>
-          Atividade não encontrada.
-        </Alert>
-      </Box>
+      <ResourceAccessError
+        status={errorStatus || (!atividade ? 404 : null)}
+        message={error || 'Atividade não encontrada.'}
+        primaryLabel="Voltar para atividades"
+        onPrimaryClick={() => navigate('/atividades')}
+        secondaryLabel="Minhas turmas"
+        onSecondaryClick={() => navigate('/turmas')}
+      />
     );
   }
 

@@ -68,7 +68,7 @@ export default function Layout() {
                 &lt;/&gt;
               </Box>
               <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary' }}>
-                CodeGrade
+                CodeLab
               </Typography>
             </Box>
 

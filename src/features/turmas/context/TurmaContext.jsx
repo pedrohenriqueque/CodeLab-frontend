@@ -6,16 +6,22 @@ const TurmaContext = createContext(null);
 const STORAGE_KEY = 'codelab_turma_ativa_uuid';
 
 export function TurmaProvider({ children }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [turmas, setTurmas] = useState([]);
   const [turmaAtiva, setTurmaAtivaState] = useState(null);
   const [loadingTurmas, setLoadingTurmas] = useState(false);
+  const [loadedUserKey, setLoadedUserKey] = useState(null);
   const [errorTurmas, setErrorTurmas] = useState(null);
 
+  const currentUserKey = user ? (user.uuid || user.id || user.email || 'authenticated') : null;
+
   const fetchTurmas = useCallback(async () => {
-    if (!user) {
+    if (authLoading) return;
+    if (!currentUserKey) {
       setTurmas([]);
       setTurmaAtivaState(null);
+      setLoadedUserKey(null);
+      setLoadingTurmas(false);
       return;
     }
     setLoadingTurmas(true);
@@ -32,9 +38,10 @@ export function TurmaProvider({ children }) {
       console.error('Erro ao carregar turmas:', err);
       setErrorTurmas(err.response?.data?.detail || err.message || 'Erro ao carregar turmas');
     } finally {
+      setLoadedUserKey(currentUserKey);
       setLoadingTurmas(false);
     }
-  }, [user]);
+  }, [authLoading, currentUserKey]);
 
   useEffect(() => { fetchTurmas(); }, [fetchTurmas]);
 
@@ -44,7 +51,9 @@ export function TurmaProvider({ children }) {
     else localStorage.removeItem(STORAGE_KEY);
   }, []);
 
-  return <TurmaContext.Provider value={{ turmas, turmaAtiva, setTurmaAtiva, loadingTurmas, errorTurmas, refreshTurmas: fetchTurmas }}>{children}</TurmaContext.Provider>;
+  const isTurmasPending = authLoading || loadingTurmas || (currentUserKey !== null && loadedUserKey !== currentUserKey);
+
+  return <TurmaContext.Provider value={{ turmas, turmaAtiva, setTurmaAtiva, loadingTurmas: isTurmasPending, errorTurmas, refreshTurmas: fetchTurmas }}>{children}</TurmaContext.Provider>;
 }
 
 export function useTurmaContext() {

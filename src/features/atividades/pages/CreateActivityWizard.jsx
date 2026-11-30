@@ -420,7 +420,7 @@ export default function CreateActivityWizard() {
           await atualizarFuncaoAtividade(atividadeTargetUuid, matchingRemote.uuid, {
             dificuldade: String(sf.difficulty).toUpperCase(),
             notaMaxima: Number(sf.points),
-          }).catch(() => {});
+          });
         }
       }
 
@@ -431,13 +431,27 @@ export default function CreateActivityWizard() {
       );
       navigate("/atividades");
     } catch (err) {
-      showError(err.response?.data?.detail || "Erro ao salvar atividade.");
+      const apiMessage =
+        err.response?.data?.erro ||
+        err.response?.data?.detail ||
+        err.response?.data?.message;
+      showError(apiMessage || "Erro ao salvar atividade");
     } finally {
       setSaving(false);
     }
   };
 
   const totalPoints = selected.reduce((sum, s) => sum + (Number(s.points) || 0), 0);
+  const totalUsedCases = selected.reduce((s, sf) => s + sf.cases.length, 0);
+  const allFnsHaveCases = selected.length > 0 && selected.every((sf) => sf.cases.length > 0);
+  const periodValid = !!info.openDate && !!info.closeDate && info.closeDate >= info.openDate;
+  const ptsMatch = Math.abs(totalPoints - Number(info.maxPoints || 0)) < 0.01;
+  const canPublish =
+    !!info.title.trim() &&
+    periodValid &&
+    selected.length > 0 &&
+    allFnsHaveCases &&
+    ptsMatch;
   const firstError = Object.values(stepErrors)[0];
 
   if (loadingInitial) {
@@ -1210,15 +1224,6 @@ export default function CreateActivityWizard() {
 
       {/* ─── ETAPA 5: Revisão ────────────────────────────────────────── */}
       {step === 5 && (() => {
-        const totalUsedCases = selected.reduce(
-          (s, sf) => s + sf.cases.length,
-          0
-        );
-        const allFnsHaveCases =
-          selected.length > 0 && selected.every((sf) => sf.cases.length > 0);
-        const periodValid = !!info.openDate && !!info.closeDate && info.closeDate >= info.openDate;
-        const ptsMatch = Math.abs(totalPoints - Number(info.maxPoints || 0)) < 0.01;
-
         const checks = [
           {
             label: "Informações principais preenchidas",
@@ -1324,7 +1329,8 @@ export default function CreateActivityWizard() {
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
                   {selected.map((sf, idx) => {
                     const chosen = sf.cases.length;
-                    const visibleCount = sf.cases.length;
+                    const visibleCount = sf.cases.filter((c) => c.visible).length;
+                    const hiddenCount = chosen - visibleCount;
                     const diffBadge = getDifficultyBadge(sf.difficulty);
 
                     return (
@@ -1366,8 +1372,9 @@ export default function CreateActivityWizard() {
                               {idx + 1}. {sf.name}()
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
-                              {chosen} caso{chosen !== 1 ? "s" : ""} usados · {visibleCount} visíve
-                              {visibleCount !== 1 ? "is" : "l"}
+                              {chosen} caso{chosen !== 1 ? "s" : ""} · {visibleCount} visíve
+                              {visibleCount !== 1 ? "is" : "l"} · {hiddenCount} oculto
+                              {hiddenCount !== 1 ? "s" : ""}
                             </Typography>
                           </Box>
                         </Box>
@@ -1536,7 +1543,7 @@ export default function CreateActivityWizard() {
               <Button
                 variant="contained"
                 onClick={() => handleSave(true)}
-                disabled={saving}
+                disabled={saving || !canPublish}
                 startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <PublishIcon />}
                 sx={{
                   borderRadius: 2,

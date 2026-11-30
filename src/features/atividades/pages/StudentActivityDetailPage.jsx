@@ -44,6 +44,7 @@ import useAtividadeDetail from '../hooks/useAtividadeDetail';
 import useActivityProgress from '../hooks/useActivityProgress';
 import { getSubmissoes } from '../../submissoes/api';
 import NoVisibleTestCasesNotice from '../../../shared/components/NoVisibleTestCasesNotice';
+import ResourceAccessError from '../../../shared/components/ResourceAccessError';
 
 // ─── Formatters & Helpers ───────────────────────────────────────────────────
 
@@ -532,7 +533,7 @@ export default function StudentActivityDetailPage() {
   const { uuid } = useParams();
   const navigate = useNavigate();
 
-  const { atividade, loading, error } = useAtividadeDetail(uuid);
+  const { atividade, loading, error, errorStatus } = useAtividadeDetail(uuid);
   const { progresso } = useActivityProgress(uuid);
 
   if (loading) {
@@ -548,13 +549,24 @@ export default function StudentActivityDetailPage() {
     );
   }
 
-  if (error) return <Alert severity="error">{error}</Alert>;
-  if (!atividade) return <Alert severity="warning">Atividade não encontrada.</Alert>;
+  if (error || !atividade) {
+    return (
+      <ResourceAccessError
+        status={errorStatus || (!atividade ? 404 : null)}
+        message={error || 'Atividade não encontrada.'}
+        primaryLabel="Voltar às atividades"
+        onPrimaryClick={() => navigate('/aluno/atividades')}
+        secondaryLabel="Minhas turmas"
+        onSecondaryClick={() => navigate('/turmas')}
+      />
+    );
+  }
 
   const isFechada =
     atividade.status === 'ENCERRADA' ||
     (atividade.dataFechamento && new Date(atividade.dataFechamento) < new Date());
   const isProva = atividade.tipo?.toUpperCase() === 'PROVA';
+  const resultadoOculto = isProva && !isFechada;
 
   const funcoes = atividade.funcoes ?? [];
   const totalPontos = funcoes.reduce((s, f) => s + (f.peso ?? f.pontos ?? 10), 0);
@@ -565,7 +577,7 @@ export default function StudentActivityDetailPage() {
     const prog = progresso.find(
       (p) => String(p.funcaoUuid || p.funcaoAtividadeUuid || p.funcao_atividade_uuid).toLowerCase() === String(targetFuncUuid).toLowerCase()
     );
-    if (!isProva && prog && prog.tentativasUsadas > 0) {
+    if (!resultadoOculto && prog && prog.tentativasUsadas > 0) {
       pontosObtidos += prog.melhorNota ?? 0;
     }
   }
@@ -773,7 +785,7 @@ export default function StudentActivityDetailPage() {
                 Nota atual
               </Typography>
               <Typography sx={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.01em' }}>
-                {isProva ? '—' : `${formatScore(pontosObtidos)} / ${formatScore(totalPontos)}`}
+                {resultadoOculto ? '—' : `${formatScore(pontosObtidos)} / ${formatScore(totalPontos)}`}
               </Typography>
             </Box>
           </Box>
@@ -819,7 +831,7 @@ export default function StudentActivityDetailPage() {
                 prog={prog}
                 uuid={uuid}
                 navigate={navigate}
-                isProva={isProva}
+                isProva={resultadoOculto}
               />
             );
           })}

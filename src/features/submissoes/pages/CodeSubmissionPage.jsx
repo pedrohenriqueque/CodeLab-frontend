@@ -75,11 +75,12 @@ import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutl
 import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
 
-import { getFuncao, getAtividade, getFuncoesAtividade } from '../../atividades/api';
+import { getFuncao, getAtividade, getFuncoesAtividade, getProgressoAtividade } from '../../atividades/api';
 import { createSubmissao, getSubmissoes, getSubmissao } from '../api';
 import { useSnackbar } from '../../../shared/hooks/useSnackbar';
 import TestCaseInputs from '../../../shared/components/TestCaseInputs';
 import NoVisibleTestCasesNotice from '../../../shared/components/NoVisibleTestCasesNotice';
+import ResourceAccessError from '../../../shared/components/ResourceAccessError';
 import { formatCapturedReturn, formatTestCaseValue } from '../../../shared/components/testCaseValues';
 
 // ─── Helpers de Formatação ──────────────────────────────────────────────────
@@ -417,10 +418,13 @@ export default function CodeSubmissionPage() {
   const [funcao, setFuncao] = useState(null);
   const [atividade, setAtividade] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [loadErrorStatus, setLoadErrorStatus] = useState(null);
   const [codigo, setCodigo] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [historicoTentativas, setHistoricoTentativas] = useState([]);
+  const [progressoFuncao, setProgressoFuncao] = useState(null);
   const [expandedCases, setExpandedCases] = useState({});
   const [modalDetalhesOpen, setModalDetalhesOpen] = useState(false);
   const [tentativaSelecionada, setTentativaSelecionada] = useState(null);
@@ -447,16 +451,23 @@ export default function CodeSubmissionPage() {
     let active = true;
     async function loadData() {
       setLoading(true);
+      setLoadError('');
+      setLoadErrorStatus(null);
       try {
         let funcaoData = null;
         let atividadeData = null;
 
+        let progressoAtual = null;
         if (atividadeUuid) {
-          const [atividadeBase, funcoesAtividade] = await Promise.all([
+          const [atividadeBase, funcoesAtividade, progressoLista] = await Promise.all([
             getAtividade(atividadeUuid),
             getFuncoesAtividade(atividadeUuid),
+            getProgressoAtividade(atividadeUuid).catch(() => []),
           ]);
           atividadeData = { ...atividadeBase, funcoes: funcoesAtividade };
+          progressoAtual = (progressoLista || []).find(
+            (p) => (p.funcaoUuid || p.funcaoAtividadeUuid) === funcaoUuid
+          ) || null;
 
           const found = (atividadeData?.funcoes || []).find(
             (f) => (f.funcaoUuid || f.uuid) === funcaoUuid
@@ -477,6 +488,7 @@ export default function CodeSubmissionPage() {
         if (!active) return;
         setAtividade(atividadeData);
         setFuncao(funcaoData);
+        setProgressoFuncao(progressoAtual);
         setHistoricoTentativas(hist);
         setCodigo(ultima?.codigoSubmetido ?? templateInicial);
         setResultado(ultima);
@@ -489,8 +501,11 @@ export default function CodeSubmissionPage() {
           });
           setExpandedCases(initialExpanded);
         }
-      } catch {
-        if (active) showError('Erro ao carregar dados da função');
+      } catch (err) {
+        if (active) {
+          setLoadErrorStatus(err.response?.status ?? null);
+          setLoadError(err.response?.data?.detail || err.response?.data?.erro || 'Erro ao carregar dados da função.');
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -515,8 +530,12 @@ export default function CodeSubmissionPage() {
   });
 
   const isProva = atividade?.tipo?.toUpperCase() === 'PROVA';
-  const jaEnviouProva = isProva && historicoTentativas.some(
-    (t) => !t.falhaTecnica && t.status !== 'FALHA_TECNICA' && t.status !== 'ERRO_COMPILACAO'
+  const jaEnviouProva = isProva && (
+    progressoFuncao
+      ? Boolean(progressoFuncao.enviada)
+      : historicoTentativas.some(
+          (t) => !t.falhaTecnica && t.status !== 'FALHA_TECNICA' && t.status !== 'ERRO_COMPILACAO'
+        )
   );
   const isFechada =
     atividade?.status === 'ENCERRADA' ||
@@ -545,9 +564,14 @@ export default function CodeSubmissionPage() {
   const isEnvioRegistrado = (resultado?.status === 'ENVIO_REGISTRADO' || (resultado && resultado.nota == null && !isFalhaTecnica && isProva)) && !isErroCompilacao;
   const isRestrito = isEnvioRegistrado && !isErroCompilacao && !isFalhaTecnica;
 
-  const tentativasUsadas = isProva
-    ? historicoTentativas.filter((t) => !t.falhaTecnica && t.status !== 'FALHA_TECNICA' && t.status !== 'ERRO_COMPILACAO').length
-    : historicoTentativas.filter((t) => !t.falhaTecnica && t.status !== 'FALHA_TECNICA').length;
+  const tentativasUsadas = progressoFuncao
+    ? progressoFuncao.tentativasUsadas
+    : (isProva
+      ? historicoTentativas.filter((t) => !t.falhaTecnica && t.status !== 'FALHA_TECNICA' && t.status !== 'ERRO_COMPILACAO').length
+      : historicoTentativas.filter((t) => !t.falhaTecnica && t.status !== 'FALHA_TECNICA').length);
+  const limiteTentativas = isProva || !atividade?.permitirMultiplasSubmissoes
+    ? 1
+    : (atividade?.maxTentativasPorFuncao ?? null);
   const hasSubmissoes = tentativasUsadas > 0 || (resultado !== null && !isErroCompilacao && !isFalhaTecnica);
   const hasTentativas = historicoTentativas.length > 0 || resultado !== null;
 
@@ -562,13 +586,18 @@ export default function CodeSubmissionPage() {
 
       // Atualizar lista de tentativas
       // O envio já foi aceito: uma falha na consulta seguinte não desfaz a tentativa.
-      const [novoHist, detalhe] = await Promise.all([
+      const [novoHist, detalhe, progressoLista] = await Promise.all([
         fetchHistorico(),
         getSubmissao(res.uuid).catch(() => {
           showError('Tentativa registrada. Não foi possível atualizar os detalhes; consulte o histórico.');
           return res;
         }),
+        atividadeUuid ? getProgressoAtividade(atividadeUuid).catch(() => []) : Promise.resolve([]),
       ]);
+      const progressoAtual = (progressoLista || []).find(
+        (p) => (p.funcaoUuid || p.funcaoAtividadeUuid) === funcaoUuid
+      );
+      if (progressoAtual) setProgressoFuncao(progressoAtual);
       setHistoricoTentativas(novoHist);
       const ultimaTentativa = detalhe;
       setResultado(ultimaTentativa);
@@ -666,6 +695,19 @@ export default function CodeSubmissionPage() {
           <Skeleton variant="rectangular" height={420} sx={{ borderRadius: 3 }} />
         </Box>
       </Box>
+    );
+  }
+
+  if (loadError || !funcao) {
+    return (
+      <ResourceAccessError
+        status={loadErrorStatus || (!funcao ? 404 : null)}
+        message={loadError || 'Função ou atividade não encontrada.'}
+        primaryLabel="Voltar às atividades"
+        onPrimaryClick={() => navigate('/aluno/atividades')}
+        secondaryLabel="Minhas turmas"
+        onSecondaryClick={() => navigate('/turmas')}
+      />
     );
   }
 
@@ -846,6 +888,25 @@ export default function CodeSubmissionPage() {
             >
               <BarChartIcon sx={{ fontSize: 18, color: '#0284C7' }} />
               <span>Tentativas realizadas: {tentativasUsadas}</span>
+            </Box>
+
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 1,
+                backgroundColor: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                borderRadius: '16px',
+                px: 1.8,
+                py: 0.6,
+                color: '#475569',
+                fontSize: '0.8125rem',
+                fontWeight: 500,
+              }}
+            >
+              <RestartAltIcon sx={{ fontSize: 18, color: '#0284C7' }} />
+              <span>Limite de tentativas: {limiteTentativas ?? 'Ilimitado'}</span>
             </Box>
 
             <Box

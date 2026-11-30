@@ -127,7 +127,7 @@ export default function Sidebar({ open, onClose }) {
     return current.startsWith(itemPath);
   };
 
-  const displayName = user?.nome || (isProfessor ? 'Prof. Pedro Henrique' : 'Aluno CodeGrade');
+  const displayName = user?.nome || (isProfessor ? 'Prof. Pedro Henrique' : 'Aluno CodeLab');
   const displayRole = user?.perfil === 'PROFESSOR' ? 'Professor' : (user?.perfil === 'ALUNO' ? 'Aluno' : 'Administrador');
   const initials = getInitials(displayName);
 
@@ -189,7 +189,7 @@ export default function Sidebar({ open, onClose }) {
               letterSpacing: '-0.02em',
             }}
           >
-            CodeGrade
+            CodeLab
           </Typography>
         </Box>
 

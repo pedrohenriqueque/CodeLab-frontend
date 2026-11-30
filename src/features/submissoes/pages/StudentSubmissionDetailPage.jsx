@@ -55,6 +55,7 @@ import { formatScore, formatSubmissionDate } from '../components/submissionDispl
 import { useSnackbar } from '../../../shared/hooks/useSnackbar';
 import TestCaseInputs from '../../../shared/components/TestCaseInputs';
 import NoVisibleTestCasesNotice from '../../../shared/components/NoVisibleTestCasesNotice';
+import ResourceAccessError from '../../../shared/components/ResourceAccessError';
 import { formatCapturedReturn, formatTestCaseValue } from '../../../shared/components/testCaseValues';
 
 const cardStyle = {
@@ -278,6 +279,7 @@ export default function StudentSubmissionDetailPage() {
   const [submissao, setSubmissao] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [errorStatus, setErrorStatus] = useState(null);
   const [copied, setCopied] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
 
@@ -309,9 +311,11 @@ export default function StudentSubmissionDetailPage() {
         setSubmissao(finalItem);
         setLoading(false);
         setError('');
+        setErrorStatus(null);
       })
       .catch((err) => {
         if (active) {
+          setErrorStatus(err.response?.status ?? null);
           setError(err.response?.data?.detail || err.response?.data?.erro || 'Não foi possível carregar a submissão.');
           setLoading(false);
         }
@@ -349,14 +353,14 @@ export default function StudentSubmissionDetailPage() {
 
   if (error || !submissao) {
     return (
-      <Box sx={{ maxWidth: 800, mx: 'auto', py: 6, textAlign: 'center' }}>
-        <Alert severity="warning" sx={{ mb: 3, borderRadius: 3 }}>
-          {error || 'Submissão não encontrada ou indisponível.'}
-        </Alert>
-        <Button variant="contained" onClick={() => navigate('/aluno/atividades')} sx={{ textTransform: 'none', borderRadius: 2 }}>
-          Ir para minhas atividades
-        </Button>
-      </Box>
+      <ResourceAccessError
+        status={errorStatus || (!submissao ? 404 : null)}
+        message={error || 'Submissão não encontrada ou indisponível.'}
+        primaryLabel="Ir para minhas atividades"
+        onPrimaryClick={() => navigate('/aluno/atividades')}
+        secondaryLabel="Minhas submissões"
+        onSecondaryClick={() => navigate('/aluno/submissoes')}
+      />
     );
   }
 
