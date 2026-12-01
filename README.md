@@ -5,10 +5,9 @@ Interface web do **CodeLab**, plataforma acadêmica de apoio ao ensino e à aval
 ## Tecnologias
 
 - **React 19** + **Vite**
-- **Material UI (MUI)** e **Emotion**
+- **Material UI (MUI)**
 - **React Router DOM**
 - **Axios** (cliente HTTP)
-- **Recharts** (visualizações de progresso e desempenho)
 
 ## Pré-requisitos
 
